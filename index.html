@@ -1550,7 +1550,12 @@ const ADMIN_EMAIL = 'chungzhikai@gmail.com';
 const COLLECTION_PATH = 'apps/cheatsheetMaker/cheatsheets';
 const GEMINI_API_KEY_STORAGE = 'polymath.cheatsheet.geminiApiKey';
 const GEMINI_MODEL_STORAGE = 'polymath.cheatsheet.geminiModel';
-const GEMINI_DEFAULT_MODEL = 'gemini-3.1-pro-preview';
+const GEMINI_DEFAULT_MODEL = 'gemini-4-neon';
+/* Neon always thinks, and its thinking is counted inside maxOutputTokens, so every
+   call gets this much on top of the answer's own budget. */
+const GEMINI_THINK_ROOM = 4096;
+/* The old default was saved by pressing OK on the settings box, so it was never a choice: it moves once. */
+try { if (localStorage.getItem(GEMINI_MODEL_STORAGE) === 'gemini-3.1-pro-preview') localStorage.removeItem(GEMINI_MODEL_STORAGE); } catch (e) { /* no storage, nothing saved */ }
 /* Inline base64 grows the request by ~4/3, and Gemini rejects generateContent
    bodies over 20 MB, so keep the raw-byte cut-off well under that. Anything
    bigger goes through the resumable Files API upload instead. */
@@ -3717,7 +3722,7 @@ async function generateCheatsheetWithGemini(settings, fileParts, file, sourceLab
         }],
         generationConfig: {
           temperature: 0.18,
-          maxOutputTokens: 6000,
+          maxOutputTokens: 6000 + GEMINI_THINK_ROOM,
           responseMimeType: 'application/json',
           responseSchema: cheatsheetResponseSchema(),
         },
@@ -4030,7 +4035,7 @@ async function callGeminiGenerateText(settings, parts, genConfig) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ role: 'user', parts }],
-        generationConfig: Object.assign({ temperature: 0.2, maxOutputTokens: 2048 }, genConfig || {}),
+        generationConfig: Object.assign({ temperature: 0.2, maxOutputTokens: 2048 + GEMINI_THINK_ROOM, thinkingConfig: { thinkingLevel: 'low' } }, genConfig || {}),
       }),
     }
   );
